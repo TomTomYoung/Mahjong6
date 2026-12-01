@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f4ed" />
+    <title>六巡麻雀｜四人打ちリーチ麻雀</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <button class="brand" data-nav="home" aria-label="六巡麻雀 対局室">
+          <span class="logo" aria-hidden="true">六</span
+          ><span>六巡麻雀<small>ROKUJUN MAHJONG</small></span>
+        </button>
+        <nav aria-label="メインメニュー">
+          <button data-nav="home">対局室</button
+          ><button data-nav="archive">牌譜</button
+          ><button data-nav="book">役図鑑</button>
+        </nav>
+        <button id="options" class="settings" aria-label="設定">⚙︎</button>
+      </div>
+    </header>
+    <main id="app"></main>
+    <footer>
+      <span class="footer-brand">六巡麻雀</span><span>四人打ちリーチ麻雀</span
+      ><a href="./doc/SPECIFICATION.md">対局仕様 ↗</a>
+    </footer>
+    <dialog id="dialog">
+      <div id="dialog-body"></div>
+      <button id="close-dialog">閉じる</button>
+    </dialog>
+    <div id="notice" role="status"></div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
