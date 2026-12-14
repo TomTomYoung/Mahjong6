@@ -109,13 +109,14 @@ function startRound(s) {
       "s9",
       "m9",
     ].map(take);
+    const direct = s.variant === "high-direct" || s.variant === "low-direct";
     const path = [
       "z1",
       "z2",
       "z3",
       "z4",
       "z5",
-      s.variant === "low" ? "s2" : "s5",
+      s.variant === "low" || s.variant === "low-direct" ? "s2" : "s5",
     ].map(take);
     const front = take("z5"),
       back = take("z6");
@@ -137,11 +138,17 @@ function startRound(s) {
     }
     s.dead = deck.splice(0, 12);
     s.dead.splice(4, 0, front, back);
+    // Keep the original deals, rivers and indicators identical. Delay the
+    // target by one public discard so it comes from the dealer (seat 3).
+    if (direct) {
+      const filler = deck.findIndex((id) => code(id)[0] === "z");
+      path.splice(5, 0, ...deck.splice(filler, 1));
+    }
     s.live = [...path, ...deck];
     s.turn = 0;
     s.phase = "turn";
     s.opening = false;
-    s.drillUntil = 6;
+    s.drillUntil = path.length;
     s.drillDraws = 0;
   } else {
     s.dead = deck.splice(-14);

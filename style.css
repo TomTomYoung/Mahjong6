@@ -1284,3 +1284,209 @@ body.reduce-motion * {
     top: 32%;
   }
 }
+
+/* 南四局の打ち比べ */
+.resume-training {
+  margin-top: 12px;
+  width: 100%;
+}
+.lesson-setup {
+  width: min(390px, 100%);
+}
+.lesson-setup p, .comparison p {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 6px 0 14px;
+}
+.lesson-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 0 0 15px;
+}
+.lesson-choice legend {
+  font-size: 13px;
+  color: var(--jade);
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+.lesson-choice label {
+  cursor: pointer;
+  padding: 9px;
+  background: #fffef8;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  justify-content: start;
+  gap: 8px;
+  margin: 0;
+  font-weight: bold;
+}
+.lesson-choice label:has(:checked) {
+  border-color: var(--jade);
+  background: #e4eee4;
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.lesson-choice input {
+  accent-color: var(--jade);
+  margin: 0;
+}
+.lesson-choice .tile,
+.lesson-guide .tile {
+  --w: 23px;
+  flex-shrink: 0;
+}
+.lesson-setup small, .lesson-guide small, .compare-grid small {
+  display: block;
+  color: #526358;
+  margin-top: 3px;
+  font-weight: normal;
+  font-size: 12px;
+}
+.lesson-setup .solid {
+  width: 100%;
+  min-height: 43px;
+  margin-bottom: 6px;
+}
+.lesson-edit {
+  padding: 7px;
+  border-bottom: 1px solid var(--jade);
+}
+.lesson-guide {
+  background: #fffdf5;
+  margin: 10px auto 0;
+  border-left: 4px solid #b88d42;
+  border-radius: 5px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 720px;
+  font-size: 13px;
+}
+.lesson-guide :last-child:is(button, strong) {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.lesson-guide small {
+  color: var(--jade);
+  font-weight: bold;
+  margin: 0;
+}
+.comparison {
+  border-top: 1px solid var(--line);
+  margin: 20px auto 0;
+  max-width: 570px;
+  text-align: left;
+}
+.comparison h3 {
+  margin: 15px 0 0;
+  color: var(--jade);
+  font: bold 18px var(--serif);
+}
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  font-size: 14px;
+  gap: 5px;
+  text-align: center;
+}
+.compare-grid > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.compare-grid .tile {
+  --w: 22px;
+}
+.compare-grid button {
+  background: #fffef8;
+  padding: 8px 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.compare-grid [aria-current], .compare-grid button:hover {
+  background: #e4eee4;
+  border-color: var(--jade);
+}
+@media (max-width: 540px) {
+  dialog:has(.lesson-setup) {
+    width: 94vw;
+    max-width: 94vw;
+    padding: 14px;
+  }
+  .lesson-choice label {
+    padding: 8px 5px;
+    gap: 5px;
+  }
+  .lesson-choice small, .compare-grid small {
+    font-size: 11px;
+  }
+  .lesson-guide {
+    padding: 6px 5px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .lesson-guide .solid {
+    padding: 10px 6px;
+    font-size: 12px;
+  }
+  .lesson-guide .tile {
+    --w: 18px;
+  }
+  .compare-grid > span {
+    font-size: 12px;
+    gap: 2px;
+  }
+}
+@media (max-width: 360px) {
+  .compare-grid .tile {
+    display: none;
+  }
+  .lesson-choice .tile {
+    --w: 17px;
+  }
+  .game-heading:has(.lesson-edit) h1 {
+    font-size: 16px;
+  }
+}
+@media (min-width: 660px) {
+  .rack:has(.lesson-guide) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 14px;
+  }
+  .rack:has(.lesson-guide) :is(.rack-line, .hand) {
+    grid-column: 1 / -1;
+  }
+  .rack:has(.lesson-guide) .action-bar {
+    grid-column: 1;
+  }
+  .lesson-guide {
+    grid-column: 2;
+    width: 100%;
+    margin-top: 0;
+  }
+}
+@media (min-width: 660px) and (max-height: 770px) {
+  main:has(.lesson-edit) .table {
+    height: clamp(320px, calc(100svh - 386px), 390px);
+  }
+  .rack:has(.lesson-guide) {
+    padding-block: 7px;
+  }
+}
+@media (max-width: 659px) and (max-height: 710px) and (orientation: portrait) {
+  main:has(.lesson-edit) .table {
+    height: clamp(290px, calc(100svh - 315px), 360px);
+  }
+  .lesson-guide {
+    margin-top: 6px;
+  }
+}

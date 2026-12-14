@@ -1,3 +1,5 @@
+import { readPractice, target } from "./practice.js";
+import { setup, guide, comparison } from "./lesson-ui.js";
 import {
   createMatch,
   applyAction,
@@ -25,7 +27,8 @@ import { sound, voice, unlock, background } from "./audio.js";
 import {
   getMeta,
   setMeta,
-  getGame,
+  loadSessions,
+  resumeSlot,
   listGames,
   saveGame,
   restore,
@@ -67,7 +70,7 @@ let screen = "home",
   selected = null,
   declaring = false,
   review = null,
-  active = null,
+  sessions = {},
   books = {},
   history = [],
   timer = 0,
@@ -206,7 +209,7 @@ function enqueue() {
     updated: Date.now(),
     state: structuredClone(state),
   };
-  active = state.phase === "finished" ? null : snapshot;
+  sessions[resumeSlot(snapshot)] = state.phase === "finished" ? null : snapshot;
   saveQueue = saveQueue
     .then(() => saveGame(snapshot))
     .catch((e) => {
@@ -226,10 +229,8 @@ function page(name) {
   if (name === "home")
     lobby(app, {
       start: requestStart,
-      resume: () => {
-        if (active) loadMatch(active);
-      },
-      active,
+      resume: loadMatch,
+      ...sessions,
       settings,
       history: () => page("archive"),
     });
@@ -243,7 +244,7 @@ document.querySelectorAll("[data-nav]").forEach(
       page(b.dataset.nav);
     }),
 );
-function begin(mode, variant = "high") {
+function begin(mode, variant = "high", reach = true) {
   if (dialog.open) close();
   unlock();
   stop();
@@ -252,6 +253,7 @@ function begin(mode, variant = "high") {
   const config = {
     mode,
     variant,
+    ...(mode === "practice" ? { reach } : {}),
     difficulty: opts.difficulty,
     seed,
     id: globalThis.crypto.randomUUID?.() ?? Date.now() + "-" + seed,
@@ -265,7 +267,6 @@ function begin(mode, variant = "high") {
     outcomes: [],
     branch: false,
   };
-  active = null;
   phaseKey = "";
   phaseTime = 0;
   resetInput();
@@ -277,21 +278,15 @@ function begin(mode, variant = "high") {
   background(opts.bgm, opts.volume / 100);
   pump();
 }
+function practiceSetup(options) {
+  showDialog("南四局の逆転", (body) =>
+    setup(body, (variant, reach) => begin("practice", variant, reach), options),
+  );
+}
 function requestStart(mode) {
   unlock();
-  if (mode === "practice") {
-    showDialog("南四局の逆転", (body) => {
-      body.append(
-        el(
-          "p",
-          "",
-          "首位まで5,500点。九萬を切った後、二索と五索で着順がどう変わるか打ち比べられます。",
-        ),
-        btn("高目・五索の牌山", () => begin(mode, "high"), "solid"),
-        btn("安目・二索の牌山", () => begin(mode, "low"), "secondary"),
-      );
-    });
-  } else begin(mode);
+  if (mode === "practice") practiceSetup();
+  else begin(mode);
 }
 function loadMatch(r) {
   try {
@@ -312,6 +307,8 @@ function loadMatch(r) {
   nav("home");
   phaseKey = "";
   phaseTime = 0;
+  window.scrollTo(0, 0);
+  enqueue();
   background(opts.bgm, opts.volume / 100);
   pump();
 }
@@ -359,7 +356,7 @@ function noteOutcome() {
     label: r.label,
     relevant: take || r.source === 0,
     rankChange: Math.abs(order.indexOf(0) - r.after.indexOf(0)),
-    delta: r.delta[0],
+    delta: state.scores[0] - before[0],
     achievement: normalGame && achieved ? opts.goal : null,
   });
   if (take && normalGame) {
@@ -676,6 +673,17 @@ function render() {
     act: userAction,
     hint: explainWait,
   });
+  if (!review && s.mode === "practice" && !s.result) {
+    const { tile, source } = target(s.variant);
+    const plan = { variant: s.variant, reach: record.config.reach ?? true };
+    app.querySelector(".game-kind").replaceWith(
+      btn(tileName(tile) + "・" + names[source] + "　条件変更", () => practiceSetup(plan), "game-kind lesson-edit"),
+    );
+    if (selected === null && !declaring) {
+      const bar = guide(s, plan.reach, userAction);
+      if (bar) app.querySelector(".rack").append(bar);
+    }
+  }
   if (review) reviewControls();
   if (s.result) resultPanel(s);
 }
@@ -780,17 +788,15 @@ function resultPanel(s) {
       }
     }
   }
+  if (!review && resultScrolled !== s.id + ":" + s.serial) {
+    resultScrolled = s.id + ":" + s.serial;
+    requestAnimationFrame(() =>
+      document.getElementById("result")?.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+  }
   if (!peek) {
     panel.append(btn("演出をスキップ", skip, "secondary"));
     app.append(panel);
-    if (!review && resultScrolled !== phaseKey) {
-      resultScrolled = phaseKey;
-      requestAnimationFrame(() =>
-        document
-          .getElementById("result")
-          ?.scrollIntoView({ block: "center", behavior: "instant" }),
-      );
-    }
     const next =
       [170, 340, 480, 520, 620, 630, 740, 850, 960, duration].find(
         (t) => t > elapsed + 1,
@@ -824,16 +830,18 @@ function resultPanel(s) {
   }
   if (r.before[0] !== r.after[0])
     panel.append(el("strong", "gain", names[r.after[0]] + "が首位へ"));
+  panel.append(el("p", "mini-label", "局開始時からの増減（供託の精算を含む）"));
   const grid = el("div", "score-grid");
   for (const i of r.after) {
+    const change = s.scores[i] - s.roundScores[i];
     const box = el("div");
     box.append(
       el("span", "", String(r.after.indexOf(i) + 1) + "位　" + names[i]),
       el("b", "", fmt(s.scores[i])),
       el(
         "span",
-        r.delta[i] >= 0 ? "gain" : "loss",
-        signed(r.delta[i]) + (win ? "" : r.tenpai[i] ? "・聴牌" : "・不聴"),
+        change >= 0 ? "gain" : "loss",
+        signed(change) + (win ? "" : r.tenpai[i] ? "・聴牌" : "・不聴"),
       ),
     );
     grid.append(box);
@@ -846,7 +854,7 @@ function resultPanel(s) {
       if (achievement)
         panel.append(el("p", "gain", "目標達成　" + achievement.achievement));
       buttons.append(
-        btn("次の対局", () => begin(s.mode, s.variant), "solid"),
+        btn("次の対局", () => begin(s.mode, s.variant, record.config.reach), "solid"),
         btn("決め手を見る", () => highlight(record), "secondary"),
         btn("牌譜", () => page("archive"), "secondary"),
         btn("卓を離れる", () => page("home"), "quiet"),
@@ -866,6 +874,11 @@ function resultPanel(s) {
         ),
       );
     panel.append(buttons);
+    if (s.mode === "practice")
+      panel.append(comparison(s, (variant, reach) => {
+        if (s.phase === "result" && !command(0, { type: "next" })) return;
+        begin("practice", variant, reach);
+      }));
   }
   app.append(panel);
   if (!review && !pointStage) {
@@ -952,7 +965,7 @@ async function archive() {
     await saveQueue;
     history = await listGames();
   } catch {
-    history = active ? [active] : [];
+    history = Object.values(sessions).filter(Boolean);
   }
   if (screen !== "archive") return;
   if (history.length) {
@@ -980,10 +993,13 @@ async function archive() {
     return;
   }
   for (const g of history) {
+    const label = g.config.mode === "practice"
+      ? "・" + tileName(target(g.state.variant).tile) + "・" + names[target(g.state.variant).source]
+      : "";
     const b = btn("", () => openReplay(g, 0), "record-row"),
       left = el("span");
     left.append(
-      el("strong", "", modes[g.config.mode] + (g.branch ? "・分岐練習" : "")),
+      el("strong", "", modes[g.config.mode] + label + (g.branch ? "・分岐練習" : "")),
       el(
         "small",
         "",
@@ -1116,6 +1132,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (
     state.phase === "result" &&
+    !e.target.closest("button") &&
     e.key === "Enter" &&
     performance.now() - phaseTime < 2600
   ) {
@@ -1175,15 +1192,21 @@ async function init() {
   try {
     Object.assign(opts, (await getMeta("prefs")) || {});
     books = (await getMeta("book")) || {};
-    const id = await getMeta("active");
-    if (id) {
-      const g = await getGame(id);
-      if (g && g.state.phase !== "finished") active = g;
-    }
+    sessions = await loadSessions();
   } catch {
     notify("この環境では対局の保存を利用できません");
   }
   preferences();
   page("home");
+  const plan = readPractice(location.search);
+  if (plan) {
+    practiceSetup(plan);
+    dialog.addEventListener("close", () => {
+      const url = new URL(location.href);
+      url.searchParams.delete("practice");
+      url.searchParams.delete("reach");
+      window.history.replaceState(null, "", url);
+    }, { once: true });
+  }
 }
 init();

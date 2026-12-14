@@ -32,6 +32,25 @@ export async function setMeta(k, v) {
   });
 }
 export const getGame = (id) => read("games", id);
+// Practice and branches should never replace the ordinary resume shortcut.
+export function resumeSlot(game) {
+  return game.branch || game.config.mode === "practice" ? "training" : "active";
+}
+export async function loadSessions() {
+  const sessions = {};
+  const activeId = await getMeta("active");
+  const trainingId = await getMeta("training");
+  let active = activeId && await getGame(activeId);
+  let training = trainingId && await getGame(trainingId);
+  if (active && resumeSlot(active) === "training") {
+    // Before the split, playing a drill overwrote the single active pointer.
+    training ??= active;
+    active = (await listGames()).find((g) => resumeSlot(g) === "active");
+  }
+  if (active && active.state.phase !== "finished") sessions.active = active;
+  if (training && training.state.phase !== "finished") sessions.training = training;
+  return sessions;
+}
 export async function saveGame(game, active = true) {
   const db = await database;
   return new Promise((resolve, reject) => {
@@ -52,7 +71,7 @@ export async function saveGame(game, active = true) {
         return;
       }
       games.put(game, game.config.id);
-      if (active) meta.put(game.config.id, "active");
+      if (active) meta.put(game.config.id, resumeSlot(game));
     };
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error || Error("別のタブで対局が進みました"));
