@@ -52,7 +52,7 @@ function stamp(c, t) {
   n.setAttribute("aria-hidden", "true");
   return n;
 }
-export function lobby(app, { start, resume, active, settings, history }) {
+export function lobby(app, { start, resume, active, training, settings, history }) {
   app.innerHTML = "";
   const heading = el("div", "section-heading");
   heading.append(el("h1", "", "対局室"), el("span", "section-sub", "LOUNGE"));
@@ -60,18 +60,23 @@ export function lobby(app, { start, resume, active, settings, history }) {
   const feature = el("section", "feature");
   const content = el("div", "feature-copy");
   const kicker = el("div", "feature-kicker");
-  kicker.append(stamp("status-dot", ""), el("span", "", "標準卓"));
+  const current = active?.state;
+  kicker.append(stamp("status-dot", ""), el("span", "", current ? "中断中の対局" : "標準卓"));
   content.append(
     kicker,
-    el("h2", "", "東風戦"),
-    el("p", "", "東一局から東四局まで。三人のCPUと打つ、四人打ちリーチ麻雀。"),
+    el("h2", "", current ? modes[current.mode] : "東風戦"),
+    el("p", "", current
+      ? roundName(current) + "　" + current.honba + "本場　残り " + current.live.length + " 枚"
+      : "東一局から東四局まで。三人のCPUと打つ、四人打ちリーチ麻雀。"),
   );
   const tags = el("div", "hero-tags");
-  chips(tags, "四人打ち", "赤五あり", "25,000点持ち");
+  if (current)
+    chips(tags, fmt(current.scores[0]) + "点", (ranking(current).indexOf(0) + 1) + "位");
+  else chips(tags, "四人打ち", "赤五あり", "25,000点持ち");
   content.append(tags);
   const go = btn(
     active ? roundName(active.state) + "から再開" : "東風戦を始める",
-    active ? resume : () => start("east"),
+    active ? () => resume(active) : () => start("east"),
     "play-cta",
   );
   go.append(stamp("cta-arrow", "↗︎"));
@@ -88,6 +93,11 @@ export function lobby(app, { start, resume, active, settings, history }) {
   ].forEach(([p, cls]) => art.append(tile(p, cls)));
   feature.append(art);
   app.append(feature);
+  if (training) {
+    const title = training.branch ? "分岐練習" : "局面練習";
+    app.append(btn(title + "を再開　" + roundName(training.state) + "　›",
+      () => resume(training), "secondary resume-training"));
+  }
   const row = el("div", "section-heading lower");
   row.append(
     el("h2", "", "対局を選ぶ"),
@@ -99,7 +109,7 @@ export function lobby(app, { start, resume, active, settings, history }) {
     ["east", "東", "東場を一周する標準ルール"],
     ["south", "南", "東場と南場で競う長期戦"],
     ["single", "一", "一局の点棒移動で決着"],
-    ["practice", "索", "同じ局面から打ち比べる"],
+    ["practice", "索", "南四局を8通りで打ち比べ"],
   ]) {
     const b = btn("", () => start(mode), "mode-card " + mode);
     const emblem = el("div", "mode-emblem");
